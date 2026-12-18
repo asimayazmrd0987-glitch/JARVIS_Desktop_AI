@@ -133,6 +133,9 @@ function startEngine() {
   })
 }
 const commands = {
+  devices: ['GET', 'devices'],
+  device: ['POST', 'device'],
+  cancel: ['POST', 'cancel'],
   status: ['GET', 'status'],
   model: ['GET', 'model'],
   chat: ['POST', 'chat'],

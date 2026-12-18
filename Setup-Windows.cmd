@@ -33,9 +33,9 @@ if not exist "dist\index.html" (
   call npm.cmd run build || goto :failed
 )
 echo.
-echo Setup complete. Double-click Start-JARVIS.cmd to start the assistant.
-echo For speech, run Setup-Voice.cmd once. For AI chat, see the quick start guide.
-pause
+if not defined JARVIS_ALL echo Setup complete. Double-click Start-JARVIS.cmd to start the assistant.
+if not defined JARVIS_ALL echo For speech, run Setup-Voice.cmd once. For AI chat, see the quick start guide.
+if not defined JARVIS_ALL pause
 exit /b 0
 :node
 echo Install Node.js 24 LTS with npm, then reopen this file.
@@ -45,5 +45,5 @@ echo Install 64-bit Python 3.11 or 3.12 with the Python Launcher.
 goto :failed
 :failed
 echo Setup did not finish. Review the message above and run setup again.
-pause
+if not defined JARVIS_ALL pause
 exit /b 1

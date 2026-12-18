@@ -486,13 +486,16 @@ export function mountGlobe(
   const run = (time: number) => {
     frame = requestAnimationFrame(run)
     if (
-      time - prev < (gpu ? 15 : 32) ||
+      time - prev < (gpu ? 24 : 40) ||
       !surface.clientWidth ||
       document.hidden
     )
       return
     const w = Math.round(
-        surface.clientWidth * Math.min(1.75, window.devicePixelRatio),
+        Math.min(
+          1024,
+          surface.clientWidth * Math.min(1.35, window.devicePixelRatio),
+        ),
       ),
       dt = Math.min(0.05, (time - prev) / 1000)
     prev = time

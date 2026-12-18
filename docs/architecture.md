@@ -106,3 +106,7 @@ The Electron main process uses a context-isolated sandboxed renderer and a small
 The renderer loads the Vite production bundle from disk. Its content security policy denies network fetches. The globe uses Three.js, a local Natural Earth coastline mask, a procedurally generated point cloud, a shader grid and additive glow. Animated route markers are decorative. The screen-space frequency ring combines Python analysis with Web Audio measurements of interface feedback. A canvas projection provides a fallback on machines with no WebGL 2.
 
 The process uses the same private directory as the original server. The Python CLI can consume its REST and WebSocket interfaces while the desktop runs. Camera activation and voice start are explicit settings. Swipe mode changes made from the GUI apply to the running process. Change `JARVIS_SWIPE_MODE` in `.env` to set a persistent default. The renderer stores only interface preferences locally.
+
+## Desktop 1.1
+
+GET /v1/devices lists available audio endpoints. POST /v1/device accepts an action of input, output or camera plus index to change the session selection, or mic and speaker to test the current devices. Put voice to sleep before changing audio. POST /v1/cancel stops active generation. Commands already dispatched may finish. Chat accepts an optional speak boolean. WebSocket draft events carry the partial text until the reply replaces it. Only completed model streams can dispatch tools.

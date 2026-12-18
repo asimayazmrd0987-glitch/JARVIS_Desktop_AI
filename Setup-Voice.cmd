@@ -13,9 +13,9 @@ echo Downloading Whisper and British English Piper for local speech.
 "%PY%" -m pip check || goto :failed
 "%PY%" -m jarvis models || goto :failed
 echo Voice installed. Start J.A.R.V.I.S., click the microphone and choose Enable voice.
-pause
+if not defined JARVIS_ALL pause
 exit /b 0
 :failed
 echo Voice setup did not finish. Check your connection and the error above.
-pause
+if not defined JARVIS_ALL pause
 exit /b 1

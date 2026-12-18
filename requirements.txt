@@ -8,3 +8,4 @@ pydantic==2.14.4
 pydantic-settings==2.16.4
 cryptography==51.0.1
 keyring>=25.6,<27
+anyio>=4,<5

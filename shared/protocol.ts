@@ -122,6 +122,7 @@ export interface EventPayload {
   decision:
     | { app: App; status: 'cancelled' }
     | { app: App; requested: 'close'; target: string }
+  draft: { text: string }
   reply: Reply
   reminder: Note
   ack: { id: number }

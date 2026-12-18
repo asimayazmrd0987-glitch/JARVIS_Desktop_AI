@@ -1,6 +1,6 @@
 {
   "name": "jarvis-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "J.A.R.V.I.S. • Local voice, hand tracking and holographic desktop HUD",
   "type": "module",

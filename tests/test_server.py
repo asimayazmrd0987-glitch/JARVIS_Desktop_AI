@@ -165,7 +165,7 @@ def test_multi_tool_conversation(cfg, headers):
         data = r.json()
         assert data["spoken"] == "Saved, Sir." and len(data["details"]) == 3
         assert "error" in data["details"][2]["result"]
-        assert len(requests) == 2 and requests[0]["stream"] is False
+        assert len(requests) == 2 and requests[0]["stream"] is True
         assert requests[0]["tools"][0]["type"] == "function"
         assert requests[1]["messages"][-2]["tool_name"] == "get_telemetry"
         assert requests[1]["messages"][-1]["role"] == "tool"

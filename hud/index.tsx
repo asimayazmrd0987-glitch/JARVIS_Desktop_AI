@@ -1,3 +1,4 @@
+import { Devices } from './devices'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -152,6 +153,8 @@ function App() {
     [voice, speak] = useState<Voice>(initialVoice)
   const [vision, tracking] = useState<Vision>({ state: 'off', mode: 'panels' }),
     [hand, locate] = useState<HandData>(noHand)
+  const [draft, setDraft] = useState('')
+  const [aloud, readAloud] = useState(false)
   const [busy, think] = useState(false),
     [refresh, changed] = useState(0),
     [message, toast] = useState<{ text: string; bad: boolean }>()
@@ -264,7 +267,11 @@ function App() {
           if (e.data.message) notify(e.data.message, true)
           else record('Voice · ' + label(e.data.state))
           break
+        case 'draft':
+          setDraft(e.data.text)
+          break
         case 'turn':
+          setDraft('')
           think(e.data.state === 'thinking')
           if (e.data.state === 'thinking') answer(undefined)
           break
@@ -316,6 +323,7 @@ function App() {
       setLink(l)
       if (l.state !== 'online') {
         think(false)
+        setDraft('')
         gauges(undefined)
         locate(noHand)
         setModel(undefined)
@@ -423,7 +431,11 @@ function App() {
     }
   }
   async function run(text: string) {
-    if (!text.trim() || busy) return
+    if (!text.trim()) return
+    if (busy && !text.trim().startsWith('/')) {
+      notify('Stop the current answer first, or use a / command.')
+      return
+    }
     setInput('')
     const match = text.trim().match(/^\/(\S*)\s*(.*)$/)
     if (match) {
@@ -437,8 +449,10 @@ function App() {
           notify('Memory saved')
         } else if (op === 'memory') navigate(1)
         else if (op === 'activity') navigate(2)
-        else if (op === 'camera') camera(vision.state !== 'active')
-        else if (op === 'listen') microphone()
+        else if (op === 'camera') {
+          navigate(0)
+          camera(vision.state !== 'active')
+        } else if (op === 'listen') microphone()
         else if (op === 'sleep') await api.request('voice', { action: 'sleep' })
         else if (op === 'vitals') {
           navigate(0)
@@ -456,7 +470,10 @@ function App() {
     }
     think(true)
     try {
-      const result = await api.request('chat', { text: text.trim() })
+      const result = await api.request('chat', {
+        text: text.trim(),
+        speak: aloud && voice.state === 'armed',
+      })
       receive(result)
       checkModel()
     } catch (e) {
@@ -468,7 +485,7 @@ function App() {
   }
   const mode = busy
     ? 'Thinking'
-    : voice.state === 'disabled' || voice.state === 'armed'
+    : voice.state === 'disabled'
       ? 'Standby'
       : voice.state === 'error'
         ? 'Voice offline'
@@ -615,6 +632,20 @@ function App() {
                 </button>
               </div>
             )}
+            {busy && (
+              <div className="notice response">
+                <div className="grow">
+                  <strong>{draft ? 'J.A.R.V.I.S.' : 'Processing…'}</strong>
+                  <p>{draft.slice(-360)}</p>
+                </div>
+                <button
+                  className="text-button"
+                  onClick={() => api.request('cancel').catch(fail)}
+                >
+                  Stop
+                </button>
+              </div>
+            )}
             {message && (
               <div className={'notice ' + (message.bad ? 'bad' : '')}>
                 <span>{message.text}</span>
@@ -711,7 +742,11 @@ function App() {
           <button
             type="submit"
             title="Send command"
-            disabled={!connected || busy || !input.trim()}
+            disabled={
+              !connected ||
+              (busy && !input.trim().startsWith('/')) ||
+              !input.trim()
+            }
           >
             <SendHorizontal size={19} />
           </button>
@@ -815,23 +850,30 @@ function App() {
           <h3>Quick commands</h3>
           <div className="command-list">
             {[
-              ['/note ', 'Save a local note'],
-              ['/weather ', 'Look up a city'],
-              ['/camera', 'Toggle hand tracking'],
-              ['/listen', 'Voice controls'],
-              ['/close ', 'Request app closure'],
+              ['/note', 'Write a note in Memory'],
+              ['/weather', 'Look up a city'],
               [
-                '/media ',
-                'Play, pause, next, previous or volume_up / volume_down',
+                '/camera',
+                vision.state === 'active'
+                  ? 'Turn off hand tracking'
+                  : 'Turn on hand tracking',
               ],
+              ['/listen', 'Voice controls'],
+              ['/vitals', 'Show live system readings'],
             ].map(([cmd, desc]) => (
               <button
                 key={cmd}
                 onClick={() => {
                   closeModal()
-                  if (cmd.endsWith(' ')) {
-                    setInput(cmd)
-                    setTimeout(() => field.current?.focus(), 30)
+                  if (cmd === '/note') {
+                    navigate(1)
+                    requestAnimationFrame(() =>
+                      document
+                        .querySelector<HTMLTextAreaElement>(
+                          'textarea[aria-label="New memory"]',
+                        )
+                        ?.focus(),
+                    )
                   } else run(cmd)
                 }}
               >
@@ -841,9 +883,49 @@ function App() {
               </button>
             ))}
           </div>
+          <h3>/media · Playback and volume</h3>
+          <div className="action-grid">
+            {(
+              [
+                'play',
+                'pause',
+                'play_pause',
+                'previous',
+                'next',
+                'volume_down',
+                'volume_up',
+              ] as const
+            ).map((action) => (
+              <button
+                key={action}
+                disabled={!status?.tools.includes('control_media')}
+                onClick={() => {
+                  closeModal()
+                  media(action)
+                }}
+              >
+                {label(action)}
+              </button>
+            ))}
+          </div>
+          <h3>/close · Confirm before closing</h3>
+          <div className="action-grid">
+            {apps.map(([id, name]) => (
+              <button
+                key={id}
+                disabled={!status?.tools.includes('close_app')}
+                onClick={() => launch(id, true)}
+              >
+                Close {name}
+              </button>
+            ))}
+          </div>
           <p className="muted">
-            Use browser, vscode, terminal or spotify with /open and /close.
-            Local commands work without Ollama.
+            {!connected
+              ? 'Waiting for the local Python service.'
+              : !status?.tools.includes('open_app')
+                ? 'Desktop commands are off. Check JARVIS_DESKTOP_ENABLED in .env.'
+                : 'These controls work independently of Ollama. Apps must be installed.'}
           </p>
         </Modal>
       )}
@@ -856,6 +938,9 @@ function App() {
               for the chime before speaking a command.
             </p>
           </div>
+          <button className="text-button" onClick={() => show('settings')}>
+            Test mic and speakers in Settings
+          </button>
           {voice.message && <p className="warning">{voice.message}</p>}
           {!status?.voice_ready ? (
             <div className="explain">
@@ -890,7 +975,7 @@ function App() {
           {model?.state !== 'ready' && (
             <p className="muted">
               Start Ollama and run{' '}
-              <code>ollama pull {status?.model || 'qwen2.5:7b'}</code> for chat.
+              <code>ollama pull {status?.model || 'qwen3.5:4b'}</code> for chat.
               Direct commands are available now.
             </p>
           )}
@@ -921,10 +1006,23 @@ function App() {
             <span>Wake phrase</span>
             <b>{status?.wake_phrase}</b>
           </div>
-          <p className="muted">
-            Change the model, wake phrase and camera index in .env, then
-            restart. Camera frames stay in the Python process.
-          </p>
+          <div className="setting">
+            <span>Read typed replies while armed</span>
+            <Switch
+              title="Read typed replies"
+              on={aloud}
+              click={() => readAloud(!aloud)}
+            />
+          </div>
+          {status && (
+            <Devices
+              status={status}
+              voice={voice}
+              vision={vision}
+              refresh={configure}
+              camera={camera}
+            />
+          )}
           <h3>Vision and display</h3>
           <div className="setting">
             <span>Swipe action</span>

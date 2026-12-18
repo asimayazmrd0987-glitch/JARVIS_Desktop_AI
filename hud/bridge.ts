@@ -13,7 +13,16 @@ export type Link = {
   state: 'online' | 'starting' | 'connecting' | 'error'
   message?: string
 }
+export type Device = {
+  id: number
+  label: string
+  input: boolean
+  output: boolean
+}
 export type Status = {
+  input_device: number | null
+  output_device: number | null
+  camera_index: number
   model: string
   city: string
   wake_phrase: string
@@ -28,6 +37,9 @@ type Confirm = { app: string; approval_id: string; expires_in: number }
 type Responses = {
   status: Status
   model: Model
+  devices: { items: Device[] }
+  device: { message: string }
+  cancel: { stopped: boolean }
   chat: Reply
   voice: { requested: string }
   vision: Vision
@@ -45,7 +57,13 @@ type Responses = {
 type Args = {
   status: undefined
   model: undefined
-  chat: { text: string }
+  devices: undefined
+  device: {
+    action: 'input' | 'output' | 'camera' | 'mic' | 'speaker'
+    index: number | null
+  }
+  cancel: undefined
+  chat: { text: string; speak?: boolean }
   voice: { action: string }
   vision: { enabled?: boolean; mode?: Vision['mode'] }
   weather: ToolArgs['get_weather']

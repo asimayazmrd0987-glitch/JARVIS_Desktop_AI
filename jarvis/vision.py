@@ -17,7 +17,7 @@ def detector(confidence):
     return mp.solutions.hands.Hands(
         static_image_mode=False,
         max_num_hands=1,
-        model_complexity=1,
+        model_complexity=0,
         min_detection_confidence=confidence,
         min_tracking_confidence=confidence,
     )
@@ -44,6 +44,7 @@ class Vision:
         self.thread = None
         self.stop_signal = threading.Event()
         self.state = "off"
+        self.reader = None
         self.tasks = set()
         self.loop = asyncio.get_running_loop()
         self.status("off")
@@ -57,7 +58,7 @@ class Vision:
             self.mode = mode
             self.status(self.state)
         if enabled is True and self.state not in {"starting", "active"}:
-            if self.thread and self.thread.is_alive():
+            if (self.thread and self.thread.is_alive()) or (self.reader and self.reader.is_alive()):
                 raise UserError("The camera is still shutting down. Try again in a moment.")
             self.stop_signal = threading.Event()
             self.status("starting")
@@ -101,42 +102,60 @@ class Vision:
             self.events.emit("error", {"message": str(exc)})
 
     def capture(self, frames, stop):
+        from sys import platform
+
         import cv2
 
-        camera = None
-        try:
-            camera = cv2.VideoCapture(self.cfg.camera_index)
-            if not camera.isOpened():
-                raise UserError(
-                    "Camera unavailable. Check permissions, camera index and other apps."
+        # On Windows some webcams deliver frames only with one of these two APIs.
+        backends = [cv2.CAP_DSHOW, cv2.CAP_MSMF] if platform == "win32" else [None]
+        index = self.cfg.camera_index
+        for backend in backends:
+            if stop.is_set():
+                return
+            camera = None
+            try:
+                camera = (
+                    cv2.VideoCapture(index, backend)
+                    if backend is not None
+                    else cv2.VideoCapture(index)
                 )
-            camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-            camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-            camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-            failures = 0
-            while not stop.is_set():
-                ok, frame = camera.read()
-                if not ok or frame is None:
-                    failures += 1
-                    if failures > 8:
-                        raise UserError("Camera stopped delivering frames. Reconnect it and retry.")
-                    stop.wait(0.05)
+                if not camera.isOpened():
                     continue
+                camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
                 failures = 0
-                replace_latest(frames, cv2.flip(frame, 1))
-        except UserError as exc:
-            replace_latest(frames, exc)
-        except Exception:
-            replace_latest(frames, UserError("Failed to read the selected camera."))
-        finally:
-            if camera is not None:
-                camera.release()
+                while not stop.is_set():
+                    ok, frame = camera.read()
+                    if not ok or frame is None or not frame.size:
+                        failures += 1
+                        if failures >= 8:
+                            break
+                        stop.wait(0.06)
+                        continue
+                    failures = 0
+                    replace_latest(frames, cv2.flip(frame, 1))
+            except Exception:
+                continue
+            finally:
+                if camera is not None:
+                    camera.release()
+        if not stop.is_set():
+            replace_latest(
+                frames,
+                UserError(
+                    f"Camera {index} gave no frames. Close other camera apps, allow desktop access or change camera in Settings."
+                ),
+            )
 
     def run(self):
         reader = None
         message = None
         try:
-            import cv2  # noqa: F401
+            import cv2
+
+            if hasattr(cv2, "setNumThreads"):
+                cv2.setNumThreads(1)
 
             with detector(self.cfg.hand_confidence) as model:
                 frames = queue.Queue(maxsize=1)
@@ -146,9 +165,10 @@ class Vision:
                     daemon=True,
                     name="jarvis-camera",
                 )
+                self.reader = reader
                 reader.start()
                 recognizer = Recognizer()
-                deadline = time.monotonic() + 10
+                deadline = time.monotonic() + 16
                 while not self.stop_signal.is_set():
                     try:
                         frame = frames.get(timeout=0.18)
@@ -171,7 +191,7 @@ class Vision:
         except UserError as exc:
             message = str(exc)
         except Exception as exc:
-            message = f"Vision failed ({type(exc).__name__}). Check requirements-vision.txt and the hand model."
+            message = f"Vision failed ({type(exc).__name__}). Run Check-JARVIS.cmd to check OpenCV, MediaPipe and native DLLs."
         finally:
             self.stop_signal.set()
             if reader:

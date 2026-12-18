@@ -20,6 +20,17 @@ def configure_inference():
     ort.disable_telemetry_events()
 
 
+def models_ready(cfg):
+    return all(
+        path.is_file() and path.stat().st_size > 0
+        for path in (
+            cfg.tts_file,
+            Path(str(cfg.tts_file) + ".json"),
+            *(cfg.stt_dir / f for f in ("model.bin", "tokenizer.json", "config.json")),
+        )
+    )
+
+
 def install_models(cfg):
     """Explicit network operation. The running assistant never downloads voice assets."""
     configure_inference()
@@ -27,7 +38,9 @@ def install_models(cfg):
     from piper_tts.download_voices import download_voice
 
     cfg.models.mkdir(parents=True, exist_ok=True)
-    download_model(cfg.whisper_model, output_dir=str(cfg.stt_dir))
+    if not models_ready(cfg):
+        print(f"Installing Whisper {cfg.whisper_model} and Piper {cfg.piper_voice}", flush=True)
+        download_model(cfg.whisper_model, output_dir=str(cfg.stt_dir))
     selected = download_voice(cfg.piper_voice, cfg.models)
     if selected != cfg.piper_voice:
         raise UserError(f"Piper renamed the selected voice. Set JARVIS_PIPER_VOICE={selected}.")
@@ -103,20 +116,15 @@ class Speech:
         from faster_whisper import WhisperModel
         from piper_tts import PiperVoice
 
-        if not all(
-            p.is_file()
-            for p in (
-                cfg.tts_file,
-                Path(str(cfg.tts_file) + ".json"),
-                cfg.stt_dir / "model.bin",
-                cfg.stt_dir / "tokenizer.json",
-                cfg.stt_dir / "config.json",
-            )
-        ):
+        if not models_ready(cfg):
             raise UserError("Missing voice models. Run python -m jarvis models.")
         self.cfg = cfg
         self.stt = WhisperModel(
-            str(cfg.stt_dir), device="cpu", compute_type="int8", local_files_only=True
+            str(cfg.stt_dir),
+            device="cpu",
+            compute_type="int8",
+            cpu_threads=min(4, max(1, (os.cpu_count() or 4) // 2)),
+            local_files_only=True,
         )
         self.tts = PiperVoice.load(cfg.tts_file)
         self.detector = None
@@ -141,7 +149,7 @@ class Speech:
         parts, _ = self.stt.transcribe(
             samples.astype(np.float32) / 32768.0,
             language=self.cfg.language,
-            beam_size=3,
+            beam_size=1,
             condition_on_previous_text=False,
             temperature=0.0,
             vad_filter=False,

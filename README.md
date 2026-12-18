@@ -1,14 +1,20 @@
 # J.A.R.V.I.S. Desktop Assistant
 
-**Version 1.0 · Steps 1 through 4**
+**Version 1.1 · Steps 1 through 4**
 
 The desktop uses Electron, React, Vite, Tailwind CSS and Three.js. Python runs the authenticated FastAPI service on your machine, including SQLite memory, hardware telemetry, MediaPipe Hands, OpenCV capture, voice and local Ollama tool calling. The ZIP includes the source, compiled HUD, tests and installers. It is a runnable project with first-run downloads. Python, Node, Electron, Ollama, AI weights and package caches are installed separately.
+
+## Version 1.1
+
+See [START-HERE.txt](START-HERE.txt) for Windows upgrade instructions, hardware checks and troubleshooting. Device selection applies for the session. Install-JARVIS.cmd includes voice. Setup-Windows.cmd still installs the desktop alone.
+
+Chat streams with a 4,096-token context and up to 384 generated tokens per round. Qwen 3 requests disable extended thinking. Short time, system, launcher and playback commands bypass inference. Stop cancels generation while Commands stays available. Check Activity before retrying interrupted operations.
 
 ## Windows quick start
 
 1. Install 64-bit [Python 3.11 or 3.12](https://www.python.org/downloads/windows/) with the Python Launcher, and [Node.js 24 LTS](https://nodejs.org/en/download) with npm. Close and reopen terminals after installing.
 2. Extract the **entire** ZIP into a short writable path under your profile. Open the extracted `jarvis-desktop` folder. A fresh folder prevents mixing old dependencies with this release. If you already ran Steps 1–2, stop the old server and carry over your chosen settings. The same default `~/.jarvis` directory preserves existing memories.
-3. Double-click `Setup-Windows.cmd` once while online. It creates a private project environment, installs the Python, OpenCV and MediaPipe dependencies and downloads Electron. It preserves an existing `.env` and uses the prebuilt HUD. Wait for “Setup complete”.
+3. Double-click `Install-JARVIS.cmd` once while online. It creates a private project environment, installs the Python, OpenCV and MediaPipe dependencies and downloads Electron. It preserves an existing `.env` and uses the prebuilt HUD. Wait for “Installation complete”.
 4. Double-click `Start-JARVIS.cmd` each time you want the assistant. Wait for **Connected** in the upper right. This confirms the Python link. Check Ollama separately in Settings. Use the window’s X to close the desktop and its Python worker.
 5. For a first test, type `/note My current project uses a 3D globe` and press Enter. Open **Memory**, search for `globe` and check the note. This works before you install Ollama. The webcam and microphone start off.
 
@@ -68,7 +74,7 @@ In the commands below, `python` means the project interpreter. On Windows use `.
 3. Download a tool-capable model and verify the service.
 
 ```bash
-ollama pull qwen2.5:7b
+ollama pull qwen3.5:4b
 python -m jarvis doctor
 python -m jarvis ask "Please check my CPU and RAM use."
 python -m jarvis ask "Remember that my current project uses a holographic globe."
@@ -79,7 +85,7 @@ To use another installed model such as `llama3.1:8b`, change `JARVIS_MODEL` and 
 
 ## Enable offline speech
 
-**Windows** - close the desktop and run `Setup-Voice.cmd` once while online. Start the desktop again, click the microphone, then **Enable voice**. The mic button starts a manual turn after activation. Settings → Sleep or a held fist releases the microphone. Set `JARVIS_VOICE_ENABLED=true` in `.env` for automatic voice activation on every start. Keep the default false for manual activation.
+**Windows** - the full installer includes speech. To add or repair speech, close the desktop and run `Setup-Voice.cmd` once while online. Start the desktop again, click the microphone, then **Enable voice**. The mic button starts a manual turn after activation. Settings → Sleep or a held fist releases the microphone. Set `JARVIS_VOICE_ENABLED=true` in `.env` for automatic voice activation on every start. Keep the default false for manual activation.
 
 **Manual installation on any platform**
 
@@ -91,7 +97,7 @@ python -m jarvis models
 python -m jarvis doctor
 ```
 
-The explicit models command downloads [faster-whisper](https://github.com/SYSTRAN/faster-whisper) `base.en` and the [British English Piper voice](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/northern_english_male/medium). Installers and weights require internet or an equivalent offline transfer. No weights are bundled. Review the voice and model licenses before redistribution.
+The explicit models command downloads [faster-whisper](https://github.com/SYSTRAN/faster-whisper) `tiny.en` and the [British English Piper voice](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/northern_english_male/medium). Installers and weights require internet or an equivalent offline transfer. No weights are bundled. Review the voice and model licenses before redistribution.
 
 For automatic wake detection at startup, set these values in `.env` and restart.
 
@@ -106,9 +112,9 @@ Say **“Jarvis”**, pause for the chime, then speak a command. You can also sa
 - `python -m jarvis voice listen` starts one manual turn. Wait for the chime.
 - `python -m jarvis voice sleep` stops listening and interrupts playback. Wait for the `sleeping` event before resuming. A dispatched OS action can still finish.
 - `python -m jarvis voice resume` returns to wake detection.
-- `python -m jarvis events --audio` shows microphone, chime and speech frequency frames. Only voice turns play spoken replies. Typed requests return both text forms.
+- `python -m jarvis events --audio` shows microphone, chime and speech frequency frames. Voice turns play spoken replies. Settings can also read typed replies while voice is armed.
 
-If the noise floor triggers capture, increase `JARVIS_SPEECH_RMS` from 0.012. If short phrases are missed, lower it. Input uses 16 kHz mono. Output uses 16 kHz for the chime and the Piper model's rate for speech. Use the device indices from `doctor` to select another input or output. Restart after changing devices or settings.
+If the noise floor triggers capture, increase `JARVIS_SPEECH_RMS` from 0.008. If short phrases are missed, lower it. The voice worker converts native device rates when direct mono capture or playback fails. Use the device indices from `doctor` to select another input or output. Restart after changing devices or settings.
 
 ### Optional trained wake detector
 

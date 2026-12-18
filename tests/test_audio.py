@@ -47,9 +47,9 @@ def test_endpoint(cfg):
     gate = Endpoint(cfg)
     silent = np.zeros(BLOCK, dtype=np.int16)
     loud = np.full(BLOCK, 4000, dtype=np.int16)
-    for block in [silent] * 32 + [loud] * 4 + [silent] * 17:
+    for block in [silent] * 32 + [loud] * 4 + [silent] * 11:
         assert gate.push(block) is None
-    assert len(gate.push(silent)) == (6 + 2 + 18) * BLOCK
+    assert len(gate.push(silent)) == (6 + 2 + 12) * BLOCK
     gate = Endpoint(cfg)
     for _ in range(499):
         assert gate.push(loud) is None

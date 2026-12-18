@@ -16,12 +16,16 @@ class Voice:
         self.paused = threading.Event()
         self.manual = threading.Event()
         self.worker = None
+        self.pending_speech = None
         self.state = "disabled"
 
     def start(self, force=False):
         if not (self.cfg.voice_enabled or force):
             self.events.emit("voice", {"state": "disabled"})
             return
+        self.paused.clear()
+        self.manual.clear()
+        self.state = "loading"
         self.loop = asyncio.get_running_loop()
         self.worker = threading.Thread(target=self.run, name="jarvis-voice", daemon=True)
         self.worker.start()
@@ -36,6 +40,7 @@ class Voice:
             raise UserError("Voice is unavailable. Check the setup with python -m jarvis doctor.")
         if action == "sleep":
             self.paused.set()
+            self.pending_speech = None
             self.manual.clear()
         elif action in {"listen", "resume"}:
             if self.paused.is_set() and self.state != "sleeping":
@@ -64,30 +69,42 @@ class Voice:
         return self.paused.is_set() or self.stop_event.is_set()
 
     def play(self, samples, rate, source):
-        from .audio import spectrum
+        import numpy as np
 
-        block = round(rate * 0.04)
-        with self.sd.OutputStream(
-            samplerate=rate,
-            channels=1,
-            dtype="int16",
-            device=self.cfg.output_device,
-            blocksize=block,
-        ) as speaker:
-            for i in range(0, len(samples), block):
-                if self.interrupted:
-                    speaker.abort()
-                    return
-                chunk = samples[i : i + block]
-                if len(chunk) > 8:
-                    self.emit("audio", spectrum(chunk, rate, source))
-                speaker.write(chunk.reshape(-1, 1))
+        from .audio import spectrum
+        from .devices import convert, stream
+
+        try:
+            with stream(self.sd, self.cfg.output_device, rate, round(rate * 0.04), False) as (
+                speaker,
+                hz,
+                channels,
+                block,
+            ):
+                samples = convert(samples, rate, hz)
+                for i in range(0, len(samples), block):
+                    if self.interrupted:
+                        speaker.abort()
+                        return
+                    chunk = samples[i : i + block]
+                    if len(chunk) > 8:
+                        self.emit("audio", spectrum(chunk, hz, source))
+                    speaker.write(np.repeat(chunk[:, None], channels, axis=1))
+        except Exception as exc:
+            # Keep recognition and on-screen replies available without a speaker.
+            self.emit(
+                "error",
+                {
+                    "message": str(exc)
+                    if isinstance(exc, UserError)
+                    else "Playback failed. Test your output in Settings."
+                },
+            )
 
     def capture(self, armed):
         """Return None on timeout, an empty string for activation, or a command."""
-        import numpy as np
-
         from .audio import BLOCK, RATE, Endpoint, command_after_wake, spectrum
+        from .devices import microphone_block, stream
 
         gate = Endpoint(self.cfg)
         detector = self.speech.detector if armed else None
@@ -95,25 +112,25 @@ class Voice:
             detector.reset()
         size = BLOCK * 2 if detector is not None else BLOCK
         started = time.monotonic()
-        with self.sd.InputStream(
-            samplerate=RATE, channels=1, dtype="int16", device=self.cfg.input_device, blocksize=size
-        ) as mic:
+        with stream(self.sd, self.cfg.input_device, RATE, size, True) as (mic, hz, _, frames):
             while not self.interrupted:
+                if armed and self.pending_speech:
+                    return None
                 if armed and self.manual.is_set():
                     return ""
                 if not armed and not gate.frames and time.monotonic() - started > 8:
                     return None
-                data, overflow = mic.read(size)
+                data, overflow = mic.read(frames)
                 if overflow:
                     gate = Endpoint(self.cfg)
                     if detector is not None:
                         detector.reset()
-                block = np.ascontiguousarray(data[:, 0])
+                block = microphone_block(data, hz, size)
                 if detector is not None:
                     if max(detector.predict(block).values(), default=0) >= self.cfg.wake_threshold:
                         return ""
                     continue
-                if not armed:
+                if not armed or self.state == "armed":
                     self.emit("audio", spectrum(block, RATE, "mic"))
                 samples = gate.push(block)
                 if samples is not None:
@@ -132,6 +149,11 @@ class Voice:
             return command
         return text if command is None else command
 
+    def read_reply(self, text):
+        if self.state != "armed" or self.interrupted:
+            raise UserError("Enable voice and wait for Armed before playing replies.")
+        self.pending_speech = text
+
     def answer(self, command):
         self.phase("thinking")
         job = asyncio.run_coroutine_threadsafe(
@@ -146,8 +168,11 @@ class Voice:
         else:
             job.cancel()
             return
+        self.say(reply["spoken"])
+
+    def say(self, text):
         self.phase("speaking")
-        for pcm, rate in self.speech.synthesize(reply["spoken"]):
+        for pcm, rate in self.speech.synthesize(text):
             if self.interrupted:
                 break
             self.play(pcm, rate, "tts")
@@ -167,6 +192,10 @@ class Voice:
                     while self.paused.is_set() and not self.stop_event.wait(0.1):
                         pass
                     continue
+                if self.pending_speech:
+                    text, self.pending_speech = self.pending_speech, None
+                    self.say(text)
+                    continue
                 if self.state != "armed":
                     self.phase("armed")
                 command = "" if self.manual.is_set() else self.capture(armed=True)
@@ -178,6 +207,13 @@ class Voice:
                 if not command and not self.interrupted:
                     self.phase("listening")
                     command = self.capture(armed=False)
+                    if not command and not self.interrupted:
+                        self.emit(
+                            "error",
+                            {
+                                "message": "No speech recognized. Try Settings → Test mic and speak after Listening."
+                            },
+                        )
                 if command and not self.interrupted:
                     try:
                         self.answer(command[:4000])
@@ -190,5 +226,5 @@ class Voice:
         except Exception as exc:
             self.phase(
                 "error",
-                message=f"Voice unavailable ({type(exc).__name__}). Run python -m jarvis doctor.",
+                message=f"Voice failed during {self.state} ({type(exc).__name__}). Check Settings → Audio devices or run Setup-Voice.cmd.",
             )

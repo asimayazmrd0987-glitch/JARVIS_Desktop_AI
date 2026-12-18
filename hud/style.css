@@ -1181,3 +1181,26 @@ details pre {
     gap: 3px;
   }
 }
+.setting select {
+  max-width: 68%;
+  text-overflow: ellipsis;
+}
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5em;
+}
+.action-grid button {
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  min-height: 3.25em;
+  line-height: 1.3;
+  color: var(--sky);
+  font-size: 0.87em;
+}
+.dialog button:hover:not(:disabled) {
+  background: #083249;
+}
+.dialog .warning {
+  overflow-wrap: anywhere;
+}

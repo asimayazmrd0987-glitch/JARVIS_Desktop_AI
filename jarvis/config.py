@@ -22,13 +22,13 @@ class Settings(BaseSettings):
     camera_enabled: bool = False
     camera_index: int = Field(0, ge=0, le=24)
     camera_fps: int = Field(24, ge=5, le=45)
-    hand_confidence: float = Field(0.60, ge=0.25, le=0.95)
+    hand_confidence: float = Field(0.50, ge=0.25, le=0.95)
     swipe_mode: Literal["panels", "media"] = "panels"
     port: int = Field(8765, ge=1024, le=65535)
     data_dir: Path = Path("~/.jarvis")
     ollama_url: str = "http://127.0.0.1:11434"
-    model: str = Field("qwen2.5:7b", pattern=r"^[a-zA-Z0-9_.:/-]{1,128}$")
-    model_timeout: int = Field(90, ge=5, le=600)
+    model: str = Field("qwen3.5:4b", pattern=r"^[a-zA-Z0-9_.:/-]{1,128}$")
+    model_timeout: int = Field(150, ge=5, le=600)
     weather_enabled: bool = True
     city: str = Field("", max_length=80)
     desktop_enabled: bool = True
@@ -37,12 +37,12 @@ class Settings(BaseSettings):
     wake_engine: Literal["whisper", "openwakeword"] = "whisper"
     wake_model: str = ""
     wake_threshold: float = Field(0.55, gt=0, lt=1)
-    whisper_model: str = Field("base.en", pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
+    whisper_model: str = Field("tiny.en", pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
     piper_voice: str = Field(
         "en_GB-northern_english_male-medium", pattern=r"^[a-z]{2}_[A-Z]{2}-[a-zA-Z0-9_]+-[a-z_]+$"
     )
-    speech_rms: float = Field(0.012, gt=0, lt=1)
-    end_silence_ms: int = Field(720, ge=240, le=2400)
+    speech_rms: float = Field(0.008, gt=0, lt=1)
+    end_silence_ms: int = Field(480, ge=240, le=2400)
     language: str = Field("en", pattern=r"^[a-z]{2,3}$")
     input_device: int | None = Field(None, ge=0)
     output_device: int | None = Field(None, ge=0)

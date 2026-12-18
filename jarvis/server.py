@@ -5,6 +5,7 @@ import secrets
 from contextlib import asynccontextmanager
 from typing import Literal
 
+import anyio
 import httpx
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
@@ -15,6 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import __version__
 from .brain import Brain
 from .config import Settings
+from .devices import inventory, probe
 from .memory import Memory, UserError
 from .services import Events, monitor, watch_reminders
 from .tools import Args, Router
@@ -24,6 +26,7 @@ from .voice import Voice
 
 class Chat(Args):
     text: str = Field(min_length=1, max_length=4000)
+    speak: bool = Field(False, strict=True)
     session: str = Field("desktop", pattern=r"^[\w-]{1,48}$")
 
 
@@ -36,6 +39,11 @@ class Camera(Args):
     mode: Literal["panels", "media"] | None = None
 
 
+class Device(Args):
+    action: Literal["input", "output", "mic", "speaker", "camera"]
+    index: int | None = Field(None, ge=0, le=4096, strict=True)
+
+
 class Decision(Args):
     approve: bool = Field(strict=True)
 
@@ -43,6 +51,7 @@ class Decision(Args):
 def create_app(settings: Settings | None = None, *, transport=None) -> FastAPI:
     cfg = settings or Settings()
     state = {}
+    hardware_lock = asyncio.Lock()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -119,10 +128,23 @@ def create_app(settings: Settings | None = None, *, transport=None) -> FastAPI:
 
     @api.get("/v1/status")
     async def status():
+        from importlib.util import find_spec
+
+        ready = False
+        if all(
+            find_spec(lib)
+            for lib in ("numpy", "sounddevice", "faster_whisper", "piper_tts", "onnxruntime")
+        ):
+            from .audio import models_ready
+
+            ready = models_ready(cfg)
         return {
             "model": cfg.model,
             "city": cfg.city,
-            "voice_ready": cfg.tts_file.is_file() and (cfg.stt_dir / "model.bin").is_file(),
+            "input_device": cfg.input_device,
+            "output_device": cfg.output_device,
+            "camera_index": cfg.camera_index,
+            "voice_ready": ready,
             "voice": state["voice"].state,
             "wake_phrase": cfg.wake_phrase,
             "tools": sorted(state["router"].enabled),
@@ -141,6 +163,32 @@ def create_app(settings: Settings | None = None, *, transport=None) -> FastAPI:
         except (httpx.HTTPError, KeyError, ValueError, TypeError):
             return {"state": "offline", "model": cfg.model}
 
+    @api.get("/v1/devices")
+    async def devices():
+        return await asyncio.to_thread(inventory)
+
+    @api.post("/v1/device")
+    async def device(body: Device):
+        voice = state["voice"]
+        camera = state["vision"]
+        if body.action == "camera":
+            if body.index is None or body.index > 24:
+                raise UserError("Choose a camera index between 0 and 24.")
+            if camera.state not in {"off", "error"}:
+                raise UserError("Turn hand tracking off before changing camera.")
+            cfg.camera_index = body.index
+            return {"message": f"Camera {body.index} selected. Turn on hand tracking to test it."}
+        if voice.state not in {"disabled", "sleeping", "error"}:
+            raise UserError("Put voice to sleep before testing or changing devices.")
+        if hardware_lock.locked():
+            raise UserError("Wait for the current audio test to finish.")
+        if body.action in {"input", "output"}:
+            setattr(cfg, body.action + "_device", body.index)
+            return {"message": f"Selected {body.action}. Test it before enabling voice."}
+        async with hardware_lock:
+            index = cfg.input_device if body.action == "mic" else cfg.output_device
+            return await asyncio.to_thread(probe, body.action, index, cfg.speech_rms)
+
     @api.post("/v1/vision")
     async def camera(body: Camera):
         return state["vision"].control(body.enabled, body.mode)
@@ -153,12 +201,24 @@ def create_app(settings: Settings | None = None, *, transport=None) -> FastAPI:
     async def invoke(name: str, args: dict):
         return await state["router"].run(name, args)
 
+    @api.post("/v1/cancel")
+    async def cancel():
+        return {"stopped": state["brain"].cancel()}
+
     @api.post("/v1/chat")
     async def chat(body: Chat):
-        return await state["brain"].ask(body.text, body.session)
+        reply = await state["brain"].ask(body.text, body.session)
+        if body.speak:
+            try:
+                state["voice"].read_reply(reply["spoken"])
+            except UserError as exc:
+                state["events"].emit("error", {"message": str(exc)})
+        return reply
 
     @api.post("/v1/voice")
     async def control(body: Control):
+        if hardware_lock.locked() and body.action != "sleep":
+            raise UserError("Wait for the audio test to finish.")
         if body.action == "start":
             voice = state["voice"]
             if not (voice.worker and voice.worker.is_alive()):
@@ -244,6 +304,8 @@ def create_app(settings: Settings | None = None, *, transport=None) -> FastAPI:
             events.clients.discard(queue)
             for task in tasks:
                 task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            # Finish both socket tasks even when the client cancels during teardown.
+            with anyio.CancelScope(shield=True):
+                await asyncio.gather(*tasks, return_exceptions=True)
 
     return api

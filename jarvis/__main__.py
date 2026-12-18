@@ -111,11 +111,15 @@ def main():
         doctor(cfg)
         return
     if command == "models":
-        from .audio import install_models
+        from .audio import Speech, install_models
 
         cfg.prepare()
         install_models(cfg)
-        print("Models installed in", cfg.models)
+        print("Verifying speech recognition and British voice...", flush=True)
+        engine = Speech(cfg)
+        if not any(len(pcm) for pcm, _ in engine.synthesize("Ready, Sir.")):
+            raise UserError("Piper generated no audio.")
+        print("Models verified in", cfg.models)
         return
     if command == "secret":
         if not sys.stdin.isatty() or not sys.stdout.isatty():

@@ -43,7 +43,7 @@ class Recognizer:
         ):
             self.reset()
             return HandResult("none")
-        if self.last_time is not None and (now - self.last_time > 0.32 or now < self.last_time):
+        if self.last_time is not None and (now - self.last_time > 0.48 or now < self.last_time):
             self.reset()
         self.last_time = now
         p = [(x * aspect, y) for x, y, *_ in points]
@@ -63,7 +63,7 @@ class Recognizer:
         )
         pinch = dist(p[4], p[8]) / scale
         grasp = (
-            pinch < (0.53 if self.grab else 0.30)
+            pinch < (0.53 if self.grab else 0.36)
             and (self.grab or now <= self.armed_until)
             and not all(folded)
         )
@@ -71,7 +71,7 @@ class Recognizer:
             pose = "pinch"
         elif all(folded):
             pose = "thumb_up" if thumb else "fist"
-        elif all(extended) and pinch > 0.45:
+        elif sum(extended) >= 3 and extended[0] and pinch > 0.45:
             pose = "palm"
         else:
             pose = "tracking"
@@ -93,7 +93,7 @@ class Recognizer:
             if (
                 now >= self.cooldown
                 and 0.10 <= now - t
-                and abs(dx) > 0.23
+                and abs(dx) > 0.21
                 and abs(center[1] - y) < 0.14
             ):
                 self.trail.clear()

@@ -87,7 +87,26 @@ def windows_target(app: App) -> tuple[str, str]:
         if path:
             process = "WindowsTerminal" if name == "wt.exe" else name[:-4]
             return path, process
-    raise UserError("The selected app could not be located.")
+    # Per-user and system-wide App Paths registrations cover nonstandard installs.
+    import winreg
+
+    for name, _ in WINDOWS_APPS[app]:
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(
+                    hive, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{name}"
+                ) as key:
+                    raw = winreg.QueryValueEx(key, "")[0]
+                    file = Path(os.path.expandvars(raw.strip('"')))
+                    if (
+                        file.is_absolute()
+                        and file.name.casefold() == name.casefold()
+                        and file.is_file()
+                    ):
+                        return str(file), "WindowsTerminal" if name == "wt.exe" else name[:-4]
+            except (OSError, TypeError, AttributeError):
+                continue
+    raise UserError(f"Cannot find {app}. Check the desktop installation and restart JARVIS.")
 
 
 def linux_target(app: App) -> tuple[str, str]:
@@ -112,7 +131,18 @@ def application(app: App, close: bool = False) -> dict:
         else:
             execute(["open", "-a", target])
     elif system == "Windows":
-        path, target = windows_target(app)
+        try:
+            path, target = windows_target(app)
+        except UserError:
+            if app != "spotify":
+                raise
+            target = "Spotify"
+            if not close:
+                try:
+                    os.startfile("spotify:")
+                except OSError as exc:
+                    raise UserError("Install Spotify or register its Windows app link.") from exc
+                return {"app": app, "target": target, "requested": "open"}
         if close:
             # CloseMainWindow sends WM_CLOSE. The application can still ask to save.
             script = (
@@ -142,6 +172,20 @@ def media(action: Media) -> dict:
         from ctypes import wintypes
 
         user = ctypes.WinDLL("user32", use_last_error=True)
+        keys = {
+            "play_pause": 0xB3,
+            "previous": 0xB1,
+            "next": 0xB0,
+            "volume_down": 0xAE,
+            "volume_up": 0xAF,
+        }
+        if action in keys:
+            key = user.keybd_event
+            key.argtypes = [wintypes.BYTE, wintypes.BYTE, wintypes.DWORD, ctypes.c_size_t]
+            key.restype = None
+            key(keys[action], 0, 1, 0)
+            key(keys[action], 0, 3, 0)
+            return {"requested": action}
         user.GetForegroundWindow.restype = wintypes.HWND
         window = user.GetForegroundWindow()
         commands = {
