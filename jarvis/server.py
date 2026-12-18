@@ -135,9 +135,17 @@ def create_app(settings: Settings | None = None, *, transport=None) -> FastAPI:
             find_spec(lib)
             for lib in ("numpy", "sounddevice", "faster_whisper", "piper_tts", "onnxruntime")
         ):
-            from .audio import models_ready
-
-            ready = models_ready(cfg)
+            ready = all(
+                f.is_file() and f.stat().st_size > 0
+                for f in (
+                    cfg.tts_file,
+                    cfg.tts_file.with_suffix(".onnx.json"),
+                    *(
+                        cfg.stt_dir / name
+                        for name in ("model.bin", "config.json", "tokenizer.json")
+                    ),
+                )
+            )
         return {
             "model": cfg.model,
             "city": cfg.city,
@@ -291,7 +299,12 @@ def create_app(settings: Settings | None = None, *, transport=None) -> FastAPI:
                     "type": "hello",
                     "seq": sequence,
                     "at": datetime.now(UTC).isoformat(),
-                    "data": {"protocol": 1, "latest": latest, "reminders": inbox},
+                    "data": {
+                        "protocol": 1,
+                        "latest": latest,
+                        "reminders": inbox,
+                        "status": await status(),
+                    },
                 }
             )
             tasks = [asyncio.create_task(send()), asyncio.create_task(receive())]

@@ -110,3 +110,7 @@ The process uses the same private directory as the original server. The Python C
 ## Desktop 1.1
 
 GET /v1/devices lists available audio endpoints. POST /v1/device accepts an action of input, output or camera plus index to change the session selection, or mic and speaker to test the current devices. Put voice to sleep before changing audio. POST /v1/cancel stops active generation. Commands already dispatched may finish. Chat accepts an optional speak boolean. WebSocket draft events carry the partial text until the reply replaces it. Only completed model streams can dispatch tools.
+
+## Desktop 1.2
+
+Electron sends bounded, numbered calls to its Python child over private stdin and stdout. The child uses httpx ASGITransport to call the same authenticated FastAPI routes in process. Commands are never automatically replayed. Local HTTP and WebSocket endpoints remain available. The WebSocket handshake includes initial settings. A second status check verifies the command path before the desktop reports Connected. The HUD retries failed status checks, queries stale telemetry and reconnects after 12 seconds without events.

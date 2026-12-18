@@ -11,7 +11,7 @@ from .config import Settings
 
 def main():
     cfg = Settings()
-    print("JARVIS Desktop 1.1", platform.system(), platform.machine(), sys.version.split()[0])
+    print("JARVIS Desktop 1.2", platform.system(), platform.machine(), sys.version.split()[0])
     print("Desktop actions", cfg.desktop_enabled, "Camera index", cfg.camera_index)
     print("Microphone", cfg.input_device, "speaker", cfg.output_device, "(None = default)")
 

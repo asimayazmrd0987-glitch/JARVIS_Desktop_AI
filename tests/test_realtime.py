@@ -161,3 +161,17 @@ def test_camera_fallback(cfg, monkeypatch):
     Vision.capture(SimpleNamespace(cfg=cfg), q, stop)
     assert q.get_nowait().shape == (20, 30, 3)
     assert first.release.called and second.release.called
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_startup_capabilities(cfg, headers, allowed):
+    cfg.desktop_enabled = allowed
+    with (
+        TestClient(create_app(cfg), base_url=cfg.base_url, headers=headers) as c,
+        c.websocket_connect("ws://127.0.0.1:8765/v1/events") as ws,
+    ):
+        status = ws.receive_json()["data"]["status"]
+        assert status["tools"] == c.get("/v1/status").json()["tools"]
+        assert ("open_app" in status["tools"]) == allowed
+        assert ("control_media" in status["tools"]) == allowed
+        assert "token" not in status

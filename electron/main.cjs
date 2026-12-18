@@ -28,6 +28,9 @@ let win,
   stopping = false,
   ready = false,
   failures = 0
+let serial = 0,
+  watchdog
+const pending = new Map()
 let state = { state: 'starting' }
 function send(channel, payload) {
   if (ready && win && !win.isDestroyed()) win.webContents.send(channel, payload)
@@ -38,6 +41,7 @@ function report(next) {
 }
 function watchEvents() {
   clearTimeout(timer)
+  clearTimeout(watchdog)
   if (!connection || !ready || stopping) return
   if (socket) {
     socket.removeAllListeners('close')
@@ -50,7 +54,17 @@ function watchEvents() {
     perMessageDeflate: false,
     maxPayload: 2 * 1024 * 1024,
   })
+  const current = socket
+  function arm() {
+    clearTimeout(watchdog)
+    watchdog = setTimeout(() => {
+      if (socket === current) current.terminate()
+    }, 12000)
+  }
+  arm()
   socket.on('message', (buf) => {
+    if (current !== socket) return
+    arm()
     let event
     try {
       event = JSON.parse(buf.toString())
@@ -94,14 +108,22 @@ function startEngine() {
   let portInUse = false
   // Read only the bootstrap record. Neither output stream goes to the renderer or a log.
   const lines = createInterface({ input: proc.stdout })
-  lines.once('line', (line) => {
+  let booting = true
+  lines.on('line', (line) => {
     if (child !== proc || stopping) return
     let config
     try {
       config = JSON.parse(line)
     } catch {
-      return proc.kill()
+      if (booting) proc.kill()
+      return
     }
+    if (!booting) {
+      const entry = pending.get(config?.id)
+      if (entry) entry.finish(config)
+      return
+    }
+    booting = false
     if (!Number.isInteger(config.port) || !/^[\w-]{32,}$/.test(config.token))
       return proc.kill()
     connection = config
@@ -115,6 +137,8 @@ function startEngine() {
   proc.on('error', () => {})
   proc.on('close', () => {
     if (child !== proc) return
+    for (const entry of pending.values())
+      entry.finish({ error: 'Python stopped. Check Activity before retrying.' })
     child = null
     connection = null
     clearTimeout(timer)
@@ -172,21 +196,38 @@ async function request(op, arg = {}) {
       op === 'forget' ? 'memories/' + arg.id : 'reminders/' + arg.id + '/ack'
     arg = {}
   } else throw Error('Unsupported operation.')
-  const { token, port, timeout } = connection
-  const response = await fetch('http://127.0.0.1:' + port + '/v1/' + path, {
-    method,
-    headers: {
-      Authorization: 'Bearer ' + token,
-      'Content-Type': 'application/json',
-    },
-    body: method === 'POST' ? JSON.stringify(arg) : undefined,
-    redirect: 'error',
-    signal: AbortSignal.timeout(timeout * 1000),
+  const id = ++serial
+  if (!child?.stdin.writable || pending.size >= 48)
+    throw Error('Command channel unavailable.')
+  const line =
+    JSON.stringify({ id, method, path: '/v1/' + path, body: arg }) + '\n'
+  return new Promise((resolve, reject) => {
+    const finish = (msg) => {
+      if (!pending.delete(id)) return
+      clearTimeout(deadline)
+      if (msg.error) reject(Error(msg.error))
+      else resolve(msg.value)
+    }
+    const ms =
+      op === 'chat'
+        ? connection.timeout * 1000
+        : op === 'status'
+          ? 4800
+          : op === 'model'
+            ? 6000
+            : 22000
+    const deadline = setTimeout(
+      () =>
+        finish({
+          error: op + ' timed out. Check Activity before repeating actions.',
+        }),
+      ms,
+    )
+    pending.set(id, { finish })
+    child.stdin.write(line, 'utf8', (err) => {
+      if (err) finish({ error: 'Python pipe closed.' })
+    })
   })
-  const data = await response.json()
-  if (!response.ok)
-    throw Error(data.error || 'The local engine rejected this request.')
-  return data
 }
 function trusted(e) {
   return (

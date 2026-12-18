@@ -103,7 +103,12 @@ export interface Snapshot {
   voice?: Voice
 }
 export interface EventPayload {
-  hello: { protocol: 1; latest: Snapshot; reminders: Note[] }
+  hello: {
+    status?: import('../hud/bridge').Status
+    protocol: 1
+    latest: Snapshot
+    reminders: Note[]
+  }
   telemetry: Telemetry
   weather: Weather
   voice: Voice

@@ -1,10 +1,10 @@
 # J.A.R.V.I.S. Desktop Assistant
 
-**Version 1.1 · Steps 1 through 4**
+**Version 1.2 · Steps 1 through 4**
 
 The desktop uses Electron, React, Vite, Tailwind CSS and Three.js. Python runs the authenticated FastAPI service on your machine, including SQLite memory, hardware telemetry, MediaPipe Hands, OpenCV capture, voice and local Ollama tool calling. The ZIP includes the source, compiled HUD, tests and installers. It is a runnable project with first-run downloads. Python, Node, Electron, Ollama, AI weights and package caches are installed separately.
 
-## Version 1.1
+## Version 1.2
 
 See [START-HERE.txt](START-HERE.txt) for Windows upgrade instructions, hardware checks and troubleshooting. Device selection applies for the session. Install-JARVIS.cmd includes voice. Setup-Windows.cmd still installs the desktop alone.
 

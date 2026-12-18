@@ -158,12 +158,13 @@ function App() {
   const [busy, think] = useState(false),
     [refresh, changed] = useState(0),
     [message, toast] = useState<{ text: string; bad: boolean }>()
-  const [glass, translucent] = useState(localStorage.getItem('glass') !== 'off')
+  const [channelReady, ready] = useState(false)
+  const [glass, translucent] = useState(localStorage.getItem('glass') === 'on')
   const [pip, preview] = useState(localStorage.getItem('preview') !== 'off')
   const [sounds, tone] = useState(localStorage.getItem('feedback') !== 'off')
   const toastTimer = useRef<number>(0),
     field = useRef<HTMLInputElement>(null)
-  const connected = link.state === 'online',
+  const connected = link.state === 'online' && !!status && channelReady,
     approval = approvals[0],
     reminder = due[0]
   function record(text: string, kind: Log['kind'] = 'info') {
@@ -202,6 +203,47 @@ function App() {
       .catch(() => setModel(undefined))
   }
   useEffect(() => {
+    let checked = 0,
+      generation = 0,
+      lastSample = 0,
+      online = false,
+      polling = false,
+      verified = false
+    async function sync() {
+      if (!online || polling) return
+      polling = true
+      const current = generation
+      try {
+        const st = await api.request('status')
+        if (current !== generation) return
+        configure(st)
+        checked = Date.now()
+        ready(true)
+        if (!verified) record('Command channel ready', 'ok')
+        verified = true
+        if (st.latest.telemetry) gauges(st.latest.telemetry)
+        if (st.latest.voice) speak(st.latest.voice)
+        if (st.latest.vision) tracking(st.latest.vision)
+      } catch {
+        if (current === generation) {
+          if (verified) record('Command channel lost', 'warning')
+          ready(false)
+          verified = false
+          notify('Command channel unavailable. Retrying…', true)
+        }
+      } finally {
+        polling = false
+      }
+    }
+    const recovery = setInterval(() => {
+      if (
+        online &&
+        (!verified ||
+          Date.now() - checked > 12000 ||
+          Date.now() - lastSample > 4000)
+      )
+        void sync()
+    }, 2500)
     const unsubscribe = api.events((e) => {
       switch (e.type) {
         case 'hello': {
@@ -213,26 +255,21 @@ function App() {
           remind(e.data.reminders)
           locate(noHand)
           record('Local engine online', 'ok')
-          record('Telemetry connected', 'ok')
+          online = true
+          const st = e.data.status
+          if (st) {
+            configure(st)
+            think(st.busy)
+            if (!s.weather && st.city && st.tools.includes('get_weather'))
+              api.request('weather', { city: st.city }).catch(fail)
+          }
+          lastSample = s.telemetry ? Date.now() : 0
+          void sync()
           checkModel()
-          api
-            .request('status')
-            .then((st) => {
-              configure(st)
-              think(st.busy)
-              record(
-                st.latest.vision?.state === 'active'
-                  ? 'Camera active'
-                  : 'Camera on standby',
-              )
-              record('Command channel ready', 'ok')
-              if (!s.weather && st.city && st.tools.includes('get_weather'))
-                api.request('weather', { city: st.city }).catch(fail)
-            })
-            .catch(fail)
           break
         }
         case 'telemetry':
+          lastSample = Date.now()
           gauges(e.data)
           break
         case 'weather':
@@ -322,6 +359,11 @@ function App() {
     const off = api.link((l) => {
       setLink(l)
       if (l.state !== 'online') {
+        online = false
+        verified = false
+        generation++
+        ready(false)
+        configure(undefined)
         think(false)
         setDraft('')
         gauges(undefined)
@@ -334,6 +376,8 @@ function App() {
     api.window('ready')
     const poll = setInterval(checkModel, 30000)
     return () => {
+      generation++
+      clearInterval(recovery)
       unsubscribe()
       off()
       clearInterval(poll)
@@ -532,7 +576,7 @@ function App() {
         <div className="system">
           <span
             className={'link ' + (connected ? 'up' : '')}
-            title="Python backend"
+            title="JARVIS 1.2 · Local command connection"
           >
             <i className={'dot ' + (connected ? 'green' : '')} />
             {onlineText}
@@ -624,6 +668,17 @@ function App() {
             </Panel>
           )}
           <section className="floating" aria-live="polite">
+            {link.state === 'online' && !connected && (
+              <div className="notice">
+                <span>Checking command channel…</span>
+                <button
+                  className="text-button"
+                  onClick={() => api.window('retry')}
+                >
+                  Reconnect
+                </button>
+              </div>
+            )}
             {link.state === 'error' && (
               <div className="notice bad">
                 <span>{link.message}</span>
@@ -766,7 +821,7 @@ function App() {
               key={action}
               title={title}
               onClick={() => media(action)}
-              disabled={!status?.tools.includes('control_media')}
+              disabled={!connected || !status?.tools.includes('control_media')}
             >
               {action === 'play_pause' ? (
                 <span className="toggleplay">
@@ -782,7 +837,7 @@ function App() {
       </footer>
       {modal === 'weather' && (
         <Forecast
-          enabled={!!status?.tools.includes('get_weather')}
+          enabled={connected && !!status?.tools.includes('get_weather')}
           weather={weather}
           city={status?.city || ''}
           close={closeModal}
@@ -840,7 +895,7 @@ function App() {
               <button
                 key={id}
                 onClick={() => launch(id)}
-                disabled={!status?.tools.includes('open_app')}
+                disabled={!connected || !status?.tools.includes('open_app')}
               >
                 <Icon size={23} />
                 {name}
@@ -898,7 +953,9 @@ function App() {
             ).map((action) => (
               <button
                 key={action}
-                disabled={!status?.tools.includes('control_media')}
+                disabled={
+                  !connected || !status?.tools.includes('control_media')
+                }
                 onClick={() => {
                   closeModal()
                   media(action)
@@ -913,7 +970,7 @@ function App() {
             {apps.map(([id, name]) => (
               <button
                 key={id}
-                disabled={!status?.tools.includes('close_app')}
+                disabled={!connected || !status?.tools.includes('close_app')}
                 onClick={() => launch(id, true)}
               >
                 Close {name}
@@ -922,7 +979,7 @@ function App() {
           </div>
           <p className="muted">
             {!connected
-              ? 'Waiting for the local Python service.'
+              ? 'Synchronizing command channel. If this persists, close JARVIS and restart.'
               : !status?.tools.includes('open_app')
                 ? 'Desktop commands are off. Check JARVIS_DESKTOP_ENABLED in .env.'
                 : 'These controls work independently of Ollama. Apps must be installed.'}
@@ -965,7 +1022,7 @@ function App() {
       )}
       {modal === 'settings' && (
         <Modal title="Settings" icon={Settings2} onClose={closeModal}>
-          <h3>Local engine</h3>
+          <h3>Local engine · v1.2</h3>
           <div className="setting">
             <span>{status?.model || 'Ollama'}</span>
             <button className="text-button" onClick={checkModel}>
@@ -1036,7 +1093,9 @@ function App() {
             >
               <option value="panels">Cycle panels</option>
               <option
-                disabled={!status?.tools.includes('control_media')}
+                disabled={
+                  !connected || !status?.tools.includes('control_media')
+                }
                 value="media"
               >
                 Skip tracks

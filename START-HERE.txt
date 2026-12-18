@@ -1,6 +1,15 @@
-J.A.R.V.I.S. Desktop 1.1   |   Windows x64   |   Qwen 3.5 4B
+J.A.R.V.I.S. Desktop 1.2   |   Windows x64   |   Qwen 3.5 4B
 
-UPGRADE
+UPDATE FROM 1.1
+Close the running app. Copy the contents of the extracted jarvis-desktop
+folder into the folder that contains your existing Start-JARVIS.cmd.
+Merge folders and allow replacement of version 1.1 project files.
+Back up any source edits first. The ZIP has no .env, .venv or private data.
+Start using Start-JARVIS.cmd. No installer or model download is needed.
+Open Settings to verify Local engine v1.2. Check for Command channel ready
+in Activity. To restore window transparency, use Settings.
+
+FRESH INSTALL
 1. Close JARVIS. Extract the whole ZIP into a new writable folder under
    your profile. Keep the old folder as backup. Do not copy .venv,
    node_modules or .env. Your default memories and Ollama model are reused.

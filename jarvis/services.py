@@ -81,14 +81,17 @@ async def monitor(events: Events):
     loop = asyncio.get_running_loop()
     # psutil's nonblocking CPU deltas are specific to the calling thread.
     with ThreadPoolExecutor(max_workers=1, thread_name_prefix="telemetry") as worker:
-        await loop.run_in_executor(worker, psutil.cpu_percent, None)
+        try:
+            events.emit("telemetry", await loop.run_in_executor(worker, sample, 0.12))
+        except Exception:
+            events.emit("error", {"message": "Initial system sample unavailable. Retrying."})
         tick = loop.time()
         while True:
             tick += 1
             await asyncio.sleep(max(0, tick - loop.time()))
             try:
                 events.emit("telemetry", await loop.run_in_executor(worker, sample))
-            except (psutil.Error, OSError):
+            except Exception:
                 events.emit("error", {"message": "System counters unavailable."})
             if loop.time() - tick >= 1:
                 tick = loop.time()
