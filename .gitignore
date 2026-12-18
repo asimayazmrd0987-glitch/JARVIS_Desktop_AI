@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+models/
+.jarvis/
+*.sqlite*
+*.key
+*.token
+*.onnx*
+.coverage
+.DS_Store
