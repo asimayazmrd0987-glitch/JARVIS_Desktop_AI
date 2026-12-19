@@ -1,7 +1,7 @@
 # J.A.R.V.I.S. Desktop Assistant
 
 <p align="center">
-  <img src="snapshot.png" alt="Jarvis Illustration" width="500"/>
+  <img src="snapshot.png" alt="Jarvis Illustration" width="350"/>
 </p>
 
 **Version 1.2 · Steps 1 through 4**
