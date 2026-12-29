@@ -157,6 +157,8 @@ function startEngine() {
   })
 }
 const commands = {
+  agenda: ['GET', 'agenda'],
+  tune: ['POST', 'tune'],
   devices: ['GET', 'devices'],
   device: ['POST', 'device'],
   cancel: ['POST', 'cancel'],

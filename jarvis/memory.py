@@ -154,6 +154,15 @@ class Memory:
             top = heapq.nlargest(limit, matches(rows))
         return {"memories": [item for _, _, item in top]}
 
+    def agenda(self) -> list[dict]:
+        with self.connection() as db:
+            return [
+                self.unpack(row)
+                for row in db.execute(
+                    "SELECT * FROM memory WHERE due IS NOT NULL AND acknowledged IS NULL ORDER BY due, id LIMIT 50"
+                )
+            ]
+
     def due(self) -> list[dict]:
         with self.connection() as db:
             return [

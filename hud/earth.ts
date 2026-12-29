@@ -9,6 +9,10 @@ export const clamp = (x: number, a: number, b: number) =>
   Math.min(b, Math.max(a, x))
 export const home = () => ({ yaw: -1.02, pitch: 0.36, scale: 1, paused: false })
 export const view = home()
+export const rendering = {
+  eco: localStorage.getItem('eco') === 'on',
+  busy: false,
+}
 export function change(dx: number, dy: number, zoom: number) {
   view.yaw += dx * 4.8
   view.pitch = clamp(view.pitch + dy * 3.5, -1.38, 1.38)
@@ -470,11 +474,15 @@ export function mountGlobe(
 ) {
   const data = atlas()
   let engine: ReturnType<typeof globe>
-  const gpu = surface.getContext('webgl2', {
-    alpha: true,
-    antialias: true,
-    powerPreference: 'low-power',
-  })
+  // Avoid keeping a software WebGL pipeline busy on PCs without acceleration.
+  const gpu =
+    !rendering.eco &&
+    surface.getContext('webgl2', {
+      failIfMajorPerformanceCaveat: true,
+      alpha: true,
+      antialias: true,
+      powerPreference: 'low-power',
+    })
   if (gpu) engine = globe(surface, data)
   else engine = fallback(surface, data)
   const ctx = overlay.getContext('2d')!
@@ -486,14 +494,14 @@ export function mountGlobe(
   const run = (time: number) => {
     frame = requestAnimationFrame(run)
     if (
-      time - prev < (gpu ? 24 : 40) ||
+      time - prev < (rendering.eco || rendering.busy ? 65 : gpu ? 24 : 40) ||
       !surface.clientWidth ||
       document.hidden
     )
       return
     const w = Math.round(
         Math.min(
-          1024,
+          rendering.eco ? 520 : 1024,
           surface.clientWidth * Math.min(1.35, window.devicePixelRatio),
         ),
       ),

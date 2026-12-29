@@ -36,8 +36,18 @@ import '@fontsource/orbitron/latin-800.css'
 import '@fontsource/jetbrains-mono/latin-400.css'
 import '@fontsource/jetbrains-mono/latin-600.css'
 import './style.css'
+import { CalendarClock } from 'lucide-react'
+import {
+  useAgenda,
+  Planner,
+  Profile,
+  OverviewTools,
+  Finder,
+  Speed,
+  Copy,
+} from './studio'
 import { api, type Link, type Model, type Status } from './bridge'
-import { change } from './earth'
+import { change, rendering } from './earth'
 import { signal } from './signal'
 import {
   clock,
@@ -68,7 +78,7 @@ import type {
   Weather,
 } from '../shared/protocol'
 
-const pages = ['Overview', 'Memory', 'Activity'] as const
+const pages = ['Overview', 'Memory', 'Activity', 'Planner'] as const
 type ModalId =
   'commands' | 'weather' | 'settings' | 'gestures' | 'voice' | 'details' | null
 const apps = [
@@ -159,6 +169,10 @@ function App() {
     [refresh, changed] = useState(0),
     [message, toast] = useState<{ text: string; bad: boolean }>()
   const [channelReady, ready] = useState(false)
+  const [eco, setEco] = useState(rendering.eco)
+  useEffect(() => {
+    rendering.busy = busy
+  }, [busy])
   const [glass, translucent] = useState(localStorage.getItem('glass') === 'on')
   const [pip, preview] = useState(localStorage.getItem('preview') !== 'off')
   const [sounds, tone] = useState(localStorage.getItem('feedback') !== 'off')
@@ -183,6 +197,15 @@ function App() {
   }
   function fail(e: unknown) {
     notify(err(e), true)
+  }
+  const agenda = useAgenda(connected, refresh, fail)
+  function prepare(cmd: string) {
+    show(null)
+    setInput(cmd)
+    requestAnimationFrame(() => {
+      field.current?.focus()
+      field.current?.setSelectionRange(cmd.length, cmd.length)
+    })
   }
   function setPreview() {
     localStorage.setItem('preview', pip ? 'off' : 'on')
@@ -247,6 +270,7 @@ function App() {
     const unsubscribe = api.events((e) => {
       switch (e.type) {
         case 'hello': {
+          changed((i) => i + 1)
           const s = e.data.latest
           gauges(s.telemetry)
           forecast(s.weather)
@@ -295,7 +319,11 @@ function App() {
             break
           }
           if (g.action === 'swipe' && g.mode === 'panels')
-            navigate((n) => (n + (g.direction === 'left' ? 1 : 2)) % 3)
+            navigate(
+              (n) =>
+                (n + (g.direction === 'left' ? 1 : pages.length - 1)) %
+                pages.length,
+            )
           record('Gesture · ' + (g.action === 'swipe' ? g.direction : g.action))
           break
         }
@@ -326,7 +354,12 @@ function App() {
           notify(e.data.message, true)
           break
         case 'reply':
-          record('Response received', 'ok')
+          record(
+            e.data.route === 'direct'
+              ? 'Direct reply · ' + e.data.elapsed_ms + ' ms'
+              : 'Response received',
+            'ok',
+          )
           receive(e.data)
           break
         case 'approval':
@@ -411,7 +444,7 @@ function App() {
         e.preventDefault()
         show('commands')
       }
-      if ((e.ctrlKey || e.metaKey) && ['1', '2', '3'].includes(e.key)) {
+      if ((e.ctrlKey || e.metaKey) && ['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault()
         navigate(Number(e.key) - 1)
       }
@@ -492,6 +525,7 @@ function App() {
           await api.request('save', { text: arg })
           notify('Memory saved')
         } else if (op === 'memory') navigate(1)
+        else if (op === 'planner') navigate(3)
         else if (op === 'activity') navigate(2)
         else if (op === 'camera') {
           navigate(0)
@@ -512,6 +546,7 @@ function App() {
       }
       return
     }
+    navigate(0)
     think(true)
     try {
       const result = await api.request('chat', {
@@ -519,7 +554,6 @@ function App() {
         speak: aloud && voice.state === 'armed',
       })
       receive(result)
-      checkModel()
     } catch (e) {
       fail(e)
       checkModel()
@@ -559,7 +593,7 @@ function App() {
         <Brand />
         <nav>
           {pages.map((name, i) => {
-            const Icon = [LayoutGrid, Database, Activity][i]
+            const Icon = [LayoutGrid, Database, Activity, CalendarClock][i]
             return (
               <button
                 key={name}
@@ -576,7 +610,7 @@ function App() {
         <div className="system">
           <span
             className={'link ' + (connected ? 'up' : '')}
-            title="JARVIS 1.2 · Local command connection"
+            title="JARVIS 2.0 · Local command connection"
           >
             <i className={'dot ' + (connected ? 'green' : '')} />
             {onlineText}
@@ -623,9 +657,44 @@ function App() {
         </aside>
         <section className="center">
           {page === 0 ? (
-            <Earth status={connected ? mode : onlineText} />
+            <>
+              <Profile
+                mode={status?.reply_mode || 'auto'}
+                locked={!connected || busy}
+                choose={async (m) => {
+                  try {
+                    const res = await api.request('tune', { mode: m })
+                    configure((old) => (old ? { ...old, ...res } : old))
+                    notify(
+                      m === 'sprint'
+                        ? 'Sprint · Short chat, direct skills only'
+                        : m === 'depth'
+                          ? 'Depth · Extended answers with tools'
+                          : 'Auto · Balanced answers with tools',
+                    )
+                  } catch (e) {
+                    fail(e)
+                  }
+                }}
+              />
+              <Earth key={String(eco)} status={connected ? mode : onlineText} />
+              <OverviewTools
+                items={agenda}
+                go={() => navigate(3)}
+                run={run}
+                prepare={prepare}
+                disabled={!connected || busy}
+              />
+            </>
           ) : page === 1 ? (
             <Memories notify={notify} refresh={refresh} />
+          ) : page === 3 ? (
+            <Planner
+              items={agenda}
+              fail={fail}
+              refresh={() => changed((i) => i + 1)}
+              enabled={connected}
+            />
           ) : (
             <Panel
               title="Activity"
@@ -653,6 +722,7 @@ function App() {
                     onClick={() => inspect(r)}
                   >
                     <span>{r.text}</span>
+                    <Speed reply={r} />
                     <ChevronRight size={17} />
                   </button>
                 ))}
@@ -720,7 +790,7 @@ function App() {
                   Close app
                 </button>
               </div>
-            ) : reminder ? (
+            ) : reminder && page !== 3 ? (
               <div className="notice">
                 <Bell />
                 <span>{reminder.text}</span>
@@ -734,11 +804,13 @@ function App() {
                 </button>
               </div>
             ) : (
-              reply && (
+              reply &&
+              page === 0 && (
                 <div className="notice response">
                   <AudioLines />
                   <div className="grow">
                     <strong>J.A.R.V.I.S.</strong>
+                    <Speed reply={reply} />
                     <p>{reply.text}</p>
                     <button
                       className="text-button"
@@ -889,6 +961,7 @@ function App() {
       )}
       {modal === 'commands' && (
         <Modal title="Command center" icon={Command} onClose={closeModal}>
+          <Finder choose={prepare} />
           <h3>Applications</h3>
           <div className="app-grid">
             {apps.map(([id, name, Icon]) => (
@@ -1022,7 +1095,7 @@ function App() {
       )}
       {modal === 'settings' && (
         <Modal title="Settings" icon={Settings2} onClose={closeModal}>
-          <h3>Local engine · v1.2</h3>
+          <h3>Local engine · v2.0</h3>
           <div className="setting">
             <span>{status?.model || 'Ollama'}</span>
             <button className="text-button" onClick={checkModel}>
@@ -1107,6 +1180,18 @@ function App() {
             <Switch on={pip} click={setPreview} title="Skeleton preview" />
           </div>
           <div className="setting">
+            <span>Low power globe</span>
+            <Switch
+              on={eco}
+              title="Low power globe"
+              click={() => {
+                localStorage.setItem('eco', eco ? 'off' : 'on')
+                rendering.eco = !eco
+                setEco(!eco)
+              }}
+            />
+          </div>
+          <div className="setting">
             <span>Translucent background</span>
             <Switch
               on={glass}
@@ -1146,6 +1231,8 @@ function App() {
       )}
       {modal === 'details' && detail && (
         <Modal title="Assistant reply" icon={AudioLines} onClose={closeModal}>
+          <Copy key={detail.id} text={detail.text} />
+          <Speed reply={detail} />
           <p className="reply-text">{detail.text}</p>
           {detail.details.map((d, i) => (
             <details key={i} open>

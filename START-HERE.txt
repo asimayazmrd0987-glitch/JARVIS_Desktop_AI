@@ -1,25 +1,27 @@
-J.A.R.V.I.S. Desktop 1.2   |   Windows x64   |   Qwen 3.5 4B
+J.A.R.V.I.S. Desktop 2.0   |   Windows x64
 
-UPDATE FROM 1.1
-Close the running app. Copy the contents of the extracted jarvis-desktop
-folder into the folder that contains your existing Start-JARVIS.cmd.
-Merge folders and allow replacement of version 1.1 project files.
-Back up any source edits first. The ZIP has no .env, .venv or private data.
-Start using Start-JARVIS.cmd. No installer or model download is needed.
-Open Settings to verify Local engine v1.2. Check for Command channel ready
-in Activity. To restore window transparency, use Settings.
+UPGRADING FROM 1.2
+Close Jarvis. Back up your project and the complete %USERPROFILE%\.jarvis
+folder, including memory.key. Keep these private. Install in a NEW folder.
+If you changed JARVIS_DATA_DIR, configure the same absolute path in .env
+before launch. No database migration is needed. Use Start-JARVIS.cmd
+from this folder. Keep your old copy until you finish testing.
 
-FRESH INSTALL
-1. Close JARVIS. Extract the whole ZIP into a new writable folder under
-   your profile. Keep the old folder as backup. Do not copy .venv,
-   node_modules or .env. Your default memories and Ollama model are reused.
-   If you changed JARVIS_DATA_DIR, set the same path in the new .env
-   before launch. Leave the original database and its key together.
-2. Start Ollama. Run Install-JARVIS.cmd once while online with Python
-   3.11 or 3.12 (64 bit) and Node 24 with npm installed. Wait for
-   "Installation complete". If only speech fails, retry Setup-Voice.cmd.
-3. Double-click Start-JARVIS.cmd. Connected confirms the Python link.
-   Settings > Check tests whether Ollama lists qwen3.5:4b separately.
+FIRST RUN
+1. Extract the entire ZIP into a writable folder. Install 64-bit Python
+   3.11 or 3.12 and Node.js 24 with npm. Internet is needed during setup.
+2. Run Setup-Windows.cmd. For optional local speech run Setup-Voice.cmd.
+3. Run Start-JARVIS.cmd. For open-ended AI chat, install Ollama and run
+   ollama pull qwen3.5:4b
+   You can try direct commands without that download.
+
+TRY 2.0
+* Press Ctrl+K, search for math, press Enter to edit and Enter to send.
+* Try "Remind me in ten minutes to stretch". Press Ctrl+4 for Planner.
+* Choose Sprint above the globe for short chat without model tools.
+  Choose Auto for everyday use and Depth for longer explanations.
+* On slower machines enable Low power globe in Settings.
+* Read README.md for privacy settings, devices and troubleshooting.
 
 TEST ONE THING AT A TIME
 * Type "What time is it?" then press Enter. This bypasses Ollama.

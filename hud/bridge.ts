@@ -19,7 +19,9 @@ export type Device = {
   input: boolean
   output: boolean
 }
+export type Mode = 'auto' | 'sprint' | 'depth'
 export type Status = {
+  reply_mode: Mode
   input_device: number | null
   output_device: number | null
   camera_index: number
@@ -35,6 +37,8 @@ export type Status = {
 export type Model = { state: 'ready' | 'offline' | 'missing'; model: string }
 type Confirm = { app: string; approval_id: string; expires_in: number }
 type Responses = {
+  agenda: Note[]
+  tune: { reply_mode: Mode }
   status: Status
   model: Model
   devices: { items: Device[] }
@@ -55,6 +59,8 @@ type Responses = {
   decision: { app: string }
 }
 type Args = {
+  agenda: undefined
+  tune: { mode: Mode }
   status: undefined
   model: undefined
   devices: undefined

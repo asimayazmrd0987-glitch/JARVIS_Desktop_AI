@@ -1,6 +1,6 @@
 # J.A.R.V.I.S. Desktop Assistant
 
-**Version 1.2** · [Download ZIP](https://github.com/asimayazmrd0987-glitch/JARVIS_Desktop_AI/archive/refs/heads/main.zip) · [Windows setup](#windows-setup) · [Voice](#talk-to-jarvis) · [Gestures](#control-the-globe) · [Troubleshooting](#troubleshooting)
+**Version 2.0** · [Quick tour](#quick-tour) · [Upgrading](#upgrading-from-12) · [Windows setup](#windows-setup) · [Voice](#talk-to-jarvis) · [Gestures](#control-the-globe) · [Troubleshooting](#troubleshooting)
 
 JARVIS lets you control your computer by typing, speaking or moving your hand in front of a webcam. You can check system usage, save reminders, launch apps and control music. Add Ollama to chat with an AI model running on your computer.
 
@@ -8,7 +8,48 @@ JARVIS lets you control your computer by typing, speaking or moving your hand in
   <img src="snapshot.png" alt="JARVIS dashboard with the interactive globe, system readings, hand tracking and command bar" width="900">
 </p>
 
-> **Already set up on Windows?** Double-click **Start-JARVIS.cmd** in the extracted folder. Keep the entire folder together. You only need to run setup again if something is missing or you want to add voice.
+## Quick tour
+
+Open **Overview** and press **Ctrl+K**. Search by task, use the arrow keys and press Enter to put an example in the command bar. Edit it, then press Enter to send. With speech enabled, you can also say the examples below.
+
+| Try it | What happens |
+| --- | --- |
+| `What is 18% of 450?` | Calculates 81 directly, even with Ollama stopped |
+| `Convert 68 F to C` | Converts to 20 °C. Also supports common distance, mass, time and volume units. Gallons are US liquid gallons. |
+| `Take a note: Launch demo on Thursday` | Saves an encrypted note on this computer |
+| `Find notes about launch` | Searches your notes for matching words |
+| `Remind me in ten minutes to stretch` | Adds a countdown to Planner |
+| `Briefing` | Shows the local date, time and up to five pending reminders |
+| `Open YouTube and search for Excel tutorials` | Sends a search to your default browser |
+| `Open GitHub` | Opens a fixed destination. You can also open YouTube, Google, Gmail, Google Drive or Google Calendar. |
+| `Weather in Chicago` | Looks up conditions through the weather service |
+
+**Direct answers** skip Ollama. Their timing badge measures work inside the assistant from dispatch to completion. It excludes microphone capture, transcription, display, playback and browser loading. Direct routing covers recognized phrases. Other requests can still need Ollama.
+
+### Pick a reply mode
+
+Use the selector above the globe. The choice applies to typed and spoken turns until restart. Set `JARVIS_REPLY_MODE` in `.env` to change the default.
+
+| Mode | Best for | How it works |
+| --- | --- | --- |
+| Auto | Everyday use | Model tools and up to 384 generated tokens per call |
+| Sprint | Short questions | Compact prompt, up to 128 tokens, direct skills available. The model cannot call tools. |
+| Depth | Tutorials and longer explanations | Model tools and up to 1,024 generated tokens per call |
+
+Time to first reply depends on the hardware and whether the model is already loaded. Select **Settings → Low power globe** to reduce graphics work. The globe also slows during generation.
+
+### Focus and reminders
+
+![Planner with a running focus timer and a scheduled reminder](docs/planner.png)
+
+Press **Ctrl+4** for **Planner**. Pick a 25-minute focus block, a five-minute break or a 50-minute deep work block. Add a custom duration in minutes, or use **Memory** for a specific date and time. The earliest 50 pending items appear in Planner. Each timer is a saved reminder. **Done** marks a due reminder complete and keeps the note. **Cancel reminder → Delete reminder** removes it. Keep Jarvis open for alerts. Missed reminders return on launch.
+
+### Upgrading from 1.2
+
+1. Close Jarvis. Back up your existing project and the full data folder, normally `%USERPROFILE%\.jarvis`. Keep the database, key and settings private.
+2. Extract 2.0 into a new folder. Follow [Windows setup](#windows-setup) there. Keep the old folder until your checks pass. Use the new `Start-JARVIS.cmd`.
+3. Before starting, transfer any custom values to the new `.env`. Reuse the original absolute `JARVIS_DATA_DIR` if you changed it. No database conversion is required. Never share the folder or its encryption key.
+4. Verify an existing note in **Memory**, run a test timer, and check voice and gesture devices. Run only one copy at a time. To roll back, close 2.0 and open your old folder.
 
 ## What do I need?
 
@@ -33,7 +74,7 @@ Close any open terminal windows after installation. You don't need Git.
 
 ### 2. Download and extract the project
 
-1. Select **Code → Download ZIP** on GitHub or [download the ZIP directly](https://github.com/asimayazmrd0987-glitch/JARVIS_Desktop_AI/archive/refs/heads/main.zip).
+1. Use the 2.0 project ZIP or select **Code → Download ZIP** on the 2.0 branch or tag in your GitHub repository.
 2. Right-click the ZIP and select **Extract All**. Choose a new folder you can write to, such as a folder under Documents.
 3. Open the extracted folder until you see **Start-JARVIS.cmd** and **Setup-Windows.cmd** together. Windows may hide the `.cmd` extension.
 
@@ -113,6 +154,7 @@ Press **Ctrl+K** or click **Commands** to browse actions. You can also type thes
 | `/vitals` | Show live system readings |
 | `/note Review the demo` | Save a local note |
 | `/memory` | Find notes or set a reminder |
+| `/planner` | Start timers or review pending reminders |
 | `/activity` | Review this session's replies and actions |
 | `/weather Karachi` | Look up current weather and a five-day forecast |
 | `/camera` | Turn hand tracking on or off |
@@ -126,7 +168,7 @@ Supported app names are `browser`, `vscode`, `terminal` and `spotify`. Save your
 - **Memory** — choose a date and local time for a reminder. Keep JARVIS running for on-time alerts. Overdue reminders return when you reopen it. Click **Done** to acknowledge one.
 - **Activity** — select a reply for details. Clearing the view leaves saved notes intact.
 - **Weather** — check the country when several cities share a name. Results are cached for ten minutes.
-- **Keyboard** — **Ctrl+1**, **Ctrl+2** and **Ctrl+3** switch tabs. **F11** toggles full screen. **Esc** dismisses the current dialog or reply.
+- **Keyboard** — **Ctrl+1** through **Ctrl+4** switch tabs. **F11** toggles full screen. **Esc** dismisses the current dialog or reply.
 
 ## Save your settings
 
@@ -177,11 +219,12 @@ If you need help, share your operating system, the step that failed and the last
 ## Privacy and backups
 
 - **Voice** runs locally after setup. Anyone near the microphone can trigger enabled actions. Use Sleep when you don't want JARVIS listening.
+- **Browser shortcuts** open fixed HTTPS destinations in the default browser. Search words go to the selected provider and can appear in browser history. Use `JARVIS_WEB_SHORTCUTS=false` to disable these shortcuts independently. Avoid speaking private data near an armed microphone.
 - **Weather** sends your city and coordinates to [Open-Meteo](https://open-meteo.com/). For offline use, disable weather and set `OLLAMA_NO_CLOUD=1` in [Ollama's own environment](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features), then restart Ollama. Apps you open may still use the internet.
 - **Notes** are encrypted, but the key is stored alongside the database. Anyone with both can read them. Keep passwords out of notes and chat.
 - **Backups** — close JARVIS and protect the whole `~/.jarvis` folder, including the database and matching key. On Windows, enter `%USERPROFILE%\.jarvis` in File Explorer. If you changed `JARVIS_DATA_DIR`, back up that location instead.
 
-For an upgrade from version 1.1, follow [START-HERE.txt](START-HERE.txt). Back up any source changes before replacing project files.
+For an upgrade from an older copy, follow [START-HERE.txt](START-HERE.txt). Keep your old folder until you have verified the new one.
 
 ## macOS and Linux setup
 
@@ -308,3 +351,5 @@ npm run typecheck
 On Linux and macOS replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`. The suite uses isolated temporary data, mocked desktop controls and model replies, synthetic hand paths, simulated video frames and audio samples. For a manual device check, enable the camera, show a palm, pinch to drag and toggle the camera off. Check the microphone with a short harmless request before allowing voice automation.
 
 </details>
+
+For test coverage, the direct-response benchmark and the Windows release checklist, see [Validation](docs/VALIDATION.md).

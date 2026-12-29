@@ -28,10 +28,12 @@ class Settings(BaseSettings):
     data_dir: Path = Path("~/.jarvis")
     ollama_url: str = "http://127.0.0.1:11434"
     model: str = Field("qwen3.5:4b", pattern=r"^[a-zA-Z0-9_.:/-]{1,128}$")
+    reply_mode: Literal["auto", "sprint", "depth"] = "auto"
     model_timeout: int = Field(150, ge=5, le=600)
     weather_enabled: bool = True
     city: str = Field("", max_length=80)
     desktop_enabled: bool = True
+    web_shortcuts: bool = True
     voice_enabled: bool = False
     wake_phrase: str = Field("Jarvis", min_length=1, max_length=64)
     wake_engine: Literal["whisper", "openwakeword"] = "whisper"

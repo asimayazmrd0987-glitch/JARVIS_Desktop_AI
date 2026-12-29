@@ -24,6 +24,10 @@ from .vision import Vision
 from .voice import Voice
 
 
+class Tune(Args):
+    mode: Literal["auto", "sprint", "depth"]
+
+
 class Chat(Args):
     text: str = Field(min_length=1, max_length=4000)
     speak: bool = Field(False, strict=True)
@@ -149,6 +153,7 @@ def create_app(settings: Settings | None = None, *, transport=None) -> FastAPI:
         return {
             "model": cfg.model,
             "city": cfg.city,
+            "reply_mode": cfg.reply_mode,
             "input_device": cfg.input_device,
             "output_device": cfg.output_device,
             "camera_index": cfg.camera_index,
@@ -170,6 +175,17 @@ def create_app(settings: Settings | None = None, *, transport=None) -> FastAPI:
             return {"state": "ready" if ready else "missing", "model": cfg.model}
         except (httpx.HTTPError, KeyError, ValueError, TypeError):
             return {"state": "offline", "model": cfg.model}
+
+    @api.get("/v1/agenda")
+    async def agenda():
+        return await asyncio.to_thread(state["memory"].agenda)
+
+    @api.post("/v1/tune")
+    async def tune(body: Tune):
+        if state["brain"].lock.locked():
+            raise UserError("Wait for the current turn to finish.")
+        cfg.reply_mode = body.mode
+        return {"reply_mode": cfg.reply_mode}
 
     @api.get("/v1/devices")
     async def devices():

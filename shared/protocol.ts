@@ -77,6 +77,9 @@ export interface Voice {
   message?: string
 }
 export interface Reply {
+  elapsed_ms?: number
+  route?: string
+  origin?: string
   id: string
   text: string
   spoken: string

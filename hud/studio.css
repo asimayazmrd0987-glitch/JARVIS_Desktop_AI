@@ -1,0 +1,241 @@
+.clock > div {
+  font-size: clamp(26px, 2.83vw, 57px);
+  white-space: nowrap;
+}
+.clock small {
+  font-size: 0.43em;
+  letter-spacing: 0.01em;
+  color: var(--sky);
+  margin-left: 0.45em;
+}
+.earth {
+  flex: 1;
+}
+.profile,
+.nextTimer,
+.shortcuts button,
+.preset button,
+.finder {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  color: #b0d7ee;
+  font-size: 0.86rem;
+  border: 1px solid var(--edge);
+  background: linear-gradient(120deg, #0a2239d9, #061627d9);
+  border-radius: 6px;
+  padding: 0.58em 0.9em;
+}
+.profile,
+.nextTimer {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+}
+.profile {
+  left: 0;
+  padding-right: 0.45em;
+}
+.profile svg,
+.nextTimer svg,
+.shortcuts svg,
+.finder svg {
+  color: var(--glow);
+}
+.profile select {
+  background: transparent;
+  cursor: pointer;
+  color: var(--ink);
+  padding: 0;
+  border: none;
+}
+.profile option {
+  background: #071828;
+}
+.nextTimer {
+  right: 0;
+}
+.nextTimer.live,
+.nextTimer.live svg {
+  color: var(--mint);
+  border-color: #43e6c859;
+}
+.shortcuts,
+.preset,
+.planner form,
+.task,
+.timerBlock,
+.planner label {
+  display: flex;
+  gap: 0.65em;
+  align-items: center;
+}
+.shortcuts {
+  justify-content: center;
+  margin-top: 1.2vh;
+  z-index: 0;
+}
+.shortcuts button {
+  padding: 0.58em 1em;
+}
+.shortcuts svg {
+  width: 15px;
+  height: 15px;
+}
+.floating {
+  z-index: 2;
+}
+.speed {
+  margin-left: 1em;
+  white-space: nowrap;
+  color: var(--mint) !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.76rem !important;
+}
+.timerBlock {
+  gap: 1.5em;
+  background: radial-gradient(ellipse at left, #0e496775, transparent), #051322;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 1.25em;
+}
+.dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(94px, 10vw, 155px);
+  aspect-ratio: 1;
+  flex-shrink: 0;
+}
+.dial > svg:first-child {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.dial circle {
+  stroke-width: 3px;
+  stroke: #133d57;
+  fill: none;
+}
+.dial circle + circle {
+  stroke: var(--glow);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px #00ceff77);
+}
+.dial b {
+  color: var(--glow);
+  font-weight: 500;
+  font-size: clamp(14px, 1.5vw, 24px);
+  letter-spacing: -0.035em;
+}
+.timerCopy {
+  min-width: 0;
+}
+.timerCopy h2 {
+  font-size: 1.18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0.45em 0 0.85em;
+}
+.timerCopy small {
+  letter-spacing: 0.16em;
+  color: var(--mint);
+}
+.preset {
+  flex-wrap: wrap;
+  gap: 0.45em;
+}
+.preset button {
+  padding: 0.6em 0.75em;
+}
+.planner label {
+  color: var(--dim);
+}
+.planner input[type='number'] {
+  width: 6em;
+}
+.task {
+  padding: 1em 0;
+  border-bottom: 1px solid var(--line);
+}
+.task div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.task time {
+  color: var(--sky);
+  font-size: 0.85em;
+}
+.task p {
+  margin-top: 0.3em;
+}
+.task button {
+  padding: 0.5em;
+}
+.finder {
+  font-size: 1rem;
+  padding: 0 0.9em;
+}
+.finder:focus-within {
+  border-color: #24eafe;
+}
+.finder input {
+  border: 0;
+  background: transparent;
+  padding: 0.9em 0;
+}
+.results {
+  display: grid;
+  margin: 0.55em 0;
+}
+.results button {
+  justify-content: space-between;
+  padding: 0.68em 0.9em;
+  color: var(--ink);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.results small {
+  color: var(--dim);
+  margin-left: auto;
+}
+.results .active {
+  background: #008dce26;
+  color: var(--glow);
+}
+@media (max-width: 1240px) {
+  nav {
+    gap: 0.55vw;
+  }
+  nav button {
+    padding: 0 0.5vw;
+  }
+  .shortcuts button {
+    padding: 0.54em 0.7em;
+  }
+}
+@media (max-width: 1050px) {
+  nav button svg {
+    display: none;
+  }
+  .shortcuts {
+    gap: 0.4em;
+  }
+  .shortcuts button {
+    padding: 0.55em 0.6em;
+  }
+  .planner form {
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 720px) {
+  .shortcuts {
+    margin-top: 0.65vh;
+  }
+  .shortcuts button {
+    padding: 0.42em 0.8em;
+  }
+}

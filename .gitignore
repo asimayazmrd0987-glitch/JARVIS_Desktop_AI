@@ -14,5 +14,7 @@ models/
 *.onnx*
 .coverage
 .DS_Store
-JARVIS-Setup-1.3-x64 Main.exe
-JARVIS-Setup-1.3-x64 Main.exe
+
+*.exe
+*.rar
+*.zip

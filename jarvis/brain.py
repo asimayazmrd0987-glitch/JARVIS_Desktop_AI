@@ -6,6 +6,7 @@ import re
 import uuid
 from collections import OrderedDict, deque
 from datetime import datetime
+from time import perf_counter
 
 import httpx
 
@@ -63,7 +64,11 @@ class Brain:
             "messages": messages,
             "stream": True,
             "keep_alive": "15m",
-            "options": {"temperature": 0.25, "num_predict": 384, "num_ctx": 4096},
+            "options": {
+                "temperature": 0.25,
+                "num_predict": {"sprint": 128, "auto": 384, "depth": 1024}[self.cfg.reply_mode],
+                "num_ctx": 4096,
+            },
         }
         if "qwen3" in self.cfg.model.lower():
             payload["think"] = False
@@ -137,6 +142,8 @@ class Brain:
         if self.lock.locked():
             raise UserError("Assistant is busy. Retry when the current turn ends.")
         async with self.lock:
+            started = perf_counter()
+            route = "local"
             turn = uuid.uuid4().hex
             self.events.emit("turn", {"id": turn, "origin": origin, "state": "thinking"})
             try:
@@ -151,11 +158,15 @@ class Brain:
                         details = []
                     else:
                         fast = await quick(text, self.router, self.cfg.wake_phrase)
+                        route = "direct" if fast else self.cfg.reply_mode
                         message, details = fast or await self.generate(text, session)
                 result = {
                     "id": turn,
                     "text": message,
                     "spoken": spoken(message),
+                    "elapsed_ms": round((perf_counter() - started) * 1000, 1),
+                    "route": route,
+                    "origin": origin,
                     "details": details,
                 }
                 self.events.emit("reply", result)
@@ -177,7 +188,16 @@ class Brain:
         messages = [
             {
                 "role": "system",
-                "content": PERSONA
+                "content": (
+                    "You are J.A.R.V.I.S. Address the user as Sir. Answer briefly in one or two sentences. You have no tools. Never claim to have done an action."
+                    if self.cfg.reply_mode == "sprint"
+                    else PERSONA
+                    + (
+                        "\nWhen useful, give a detailed step-by-step explanation."
+                        if self.cfg.reply_mode == "depth"
+                        else ""
+                    )
+                )
                 + f"\nLocal time {now}. Configured city {self.cfg.city or 'unset'}.",
             },
             *history,
@@ -187,7 +207,9 @@ class Brain:
         seen = set()
         read_only = False
         for round_no in range(4):
-            schemas = self.router.schemas() if round_no < 3 else []
+            schemas = (
+                self.router.schemas() if round_no < 3 and self.cfg.reply_mode != "sprint" else []
+            )
             if read_only:
                 schemas = [
                     s

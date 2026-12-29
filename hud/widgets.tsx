@@ -391,8 +391,9 @@ export function TimePanel({
     >
       <div className="clock">
         <div>
-          {clock(now).slice(0, 5)}
+          {pad(now.getHours() % 12 || 12)}:{pad(now.getMinutes())}
           <span>:{pad(now.getSeconds())}</span>
+          <small>{now.getHours() < 12 ? 'AM' : 'PM'}</small>
         </div>
         <p>
           {now.toLocaleDateString('en-GB', {
